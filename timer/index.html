@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>OneShot Timer</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" href="../logo.png">
+    <link rel="apple-touch-icon" href="../logo.png">
+    <style>
+        :root {
+            --bg: #f2f2f7;
+            --card: #ffffff;
+            --text: #000000;
+            --label: #8e8e93;
+            --input-bg: #f2f2f7;
+            --primary: #007aff;
+            --rest: #34c759;
+        }
+
+        @media(prefers-color-scheme: dark) {
+            :root {
+                --bg: #000000;
+                --card: #1c1c1e;
+                --text: #ffffff;
+                --label: #8e8e93;
+                --input-bg: #2c2c2e;
+            }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            margin: 0 auto;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            overscroll-behavior: none;
+            overflow: hidden;
+            max-width: 600px;
+            position: relative;
+            box-shadow: 0 0 80px rgba(0,0,0,0.1);
+        }
+
+        .top-info {
+            padding: calc(env(safe-area-inset-top) + 40px) 25px 10px 25px;
+            flex-shrink: 0;
+        }
+
+        h2 {
+            font-size: 30px;
+            margin: 0;
+            font-weight: 800;
+            letter-spacing: -1px;
+            color: var(--text);
+        }
+
+        .guide-text {
+            font-size: 13px;
+            color: var(--label);
+            line-height: 1.5;
+            margin-top: 8px;
+        }
+
+        .dial-area {
+            flex: 1;
+            display: grid;
+            place-items: center;
+            padding: 10px 25px;
+            min-height: 0;
+        }
+
+        .dial {
+            position: relative;
+            width: min(72vw, 42vh, 300px);
+            aspect-ratio: 1;
+        }
+
+        .dial svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); }
+
+        #arc { transition: stroke-dashoffset .3s linear, stroke .3s ease; }
+
+        .time {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text);
+        }
+
+        #time {
+            font-size: clamp(48px, 14vw, 68px);
+            font-weight: 800;
+            letter-spacing: -2px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #phase {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--label);
+            margin-top: 2px;
+        }
+
+        .container-card {
+            padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--card);
+            border-top-left-radius: 30px;
+            border-top-right-radius: 30px;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.08);
+            flex-shrink: 0;
+        }
+
+        .modes {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 4px;
+            background: var(--input-bg);
+            padding: 4px;
+            border-radius: 14px;
+        }
+
+        .modes button {
+            border: none;
+            background: transparent;
+            color: var(--text);
+            font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
+            padding: 10px 4px;
+            border-radius: 10px;
+            cursor: pointer;
+            min-height: 40px;
+        }
+
+        .modes button[aria-pressed="true"] {
+            background: var(--card);
+            box-shadow: 0 2px 8px rgba(0,0,0,.12);
+        }
+
+        .ctrl {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 8px;
+        }
+
+        .btn {
+            padding: 16px 5px;
+            border: none;
+            border-radius: 14px;
+            background: var(--primary);
+            color: white;
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: transform 0.1s ease, opacity 0.1s ease;
+        }
+
+        .btn:active { transform: scale(0.95); opacity: 0.9; }
+        .btn.sub { background: var(--input-bg); color: var(--text); }
+        button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+        .status {
+            font-size: 11px;
+            text-align: center;
+            color: var(--label);
+            font-weight: 600;
+            padding-top: 4px;
+        }
+
+        #dots { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; }
+        #dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: block; }
+
+        @media (prefers-reduced-motion: reduce) { #arc, .btn { transition: none; } }
+    </style>
+</head>
+<body>
+
+<div class="top-info">
+    <h2 id="title">⏱️ 원샷 집중 타이머</h2>
+    <div class="guide-text" id="guide">25분 집중하고 5분 쉬세요.<br>4번 집중하면 긴 휴식이 자동으로 시작됩니다.</div>
+</div>
+
+<div class="dial-area">
+    <div class="dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="90" fill="none" stroke="var(--input-bg)" stroke-width="12"/>
+            <circle id="arc" cx="100" cy="100" r="90" fill="none" stroke="var(--primary)" stroke-width="12" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="0"/>
+        </svg>
+        <div class="time">
+            <div id="time" role="timer">25:00</div>
+            <div id="phase">집중</div>
+        </div>
+    </div>
+</div>
+
+<div class="container-card">
+    <div class="modes" id="modes"></div>
+    <div class="ctrl">
+        <button class="btn" id="go">시작</button>
+        <button class="btn sub" id="reset">초기화</button>
+    </div>
+    <div class="status"><span id="count">오늘 완료 0회</span><span id="dots"></span></div>
+</div>
+
+<script>
+{
+    const userLang = navigator.language.startsWith('ko') ? 'ko' : 'en';
+    const t = {
+        ko: { title: '⏱️ 원샷 집중 타이머', guide: '25분 집중하고 5분 쉬세요.<br>4번 집중하면 긴 휴식이 자동으로 시작됩니다.',
+              focus: '집중', short: '짧은 휴식', long: '긴 휴식', min: '분',
+              start: '시작', pause: '일시정지', resume: '계속', reset: '초기화',
+              count: n => `오늘 완료 ${n}회`, doneFocus: '집중 완료! 쉬어가세요', doneRest: '휴식 끝! 다시 집중' },
+        en: { title: '⏱️ One Shot Timer', guide: 'Focus for 25 minutes, then rest for 5.<br>A long break starts after every 4 sessions.',
+              focus: 'Focus', short: 'Short break', long: 'Long break', min: 'm',
+              start: 'Start', pause: 'Pause', resume: 'Resume', reset: 'Reset',
+              count: n => `Done today: ${n}`, doneFocus: 'Session done! Take a break', doneRest: 'Break over! Back to focus' }
+    }[userLang];
+
+    const modes = [
+        { id: 'focus', min: 25, color: 'var(--primary)' },
+        { id: 'short', min: 5,  color: 'var(--rest)' },
+        { id: 'long',  min: 15, color: 'var(--rest)' }
+    ];
+    const $ = id => document.getElementById(id);
+    const C = 565.5;
+    const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+    let s = { mode: 'focus', left: 1500, run: false, end: 0, day: today(), done: 0, note: '' };
+    let tick = null;
+
+    try {
+        const v = JSON.parse(localStorage.getItem('oneshotTimer') || '{}');
+        if (v.day === today()) s.done = v.done | 0;
+        if (v.mode) { s.mode = v.mode; s.left = v.left; s.run = v.run; s.end = v.end; }
+    } catch (e) {}
+
+    const mode = () => modes.find(m => m.id === s.mode);
+    const total = () => mode().min * 60;
+    const fmt = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+    const save = () => { try { localStorage.setItem('oneshotTimer', JSON.stringify({ day: s.day, done: s.done, mode: s.mode, left: s.left, run: s.run, end: s.end })); } catch (e) {} };
+
+    $('title').textContent = t.title;
+    $('guide').innerHTML = t.guide;
+    $('reset').textContent = t.reset;
+
+    function draw() {
+        if (s.run) s.left = Math.max(0, Math.round((s.end - Date.now()) / 1000));
+        $('time').textContent = fmt(s.left);
+        $('phase').textContent = s.note || t[s.mode];
+        $('arc').style.strokeDashoffset = C * (1 - s.left / total());
+        $('arc').style.stroke = mode().color;
+        $('go').textContent = s.run ? t.pause : (s.left < total() ? t.resume : t.start);
+        $('modes').innerHTML = modes.map(m => `<button data-m="${m.id}" aria-pressed="${m.id === s.mode}">${t[m.id]} ${m.min}${t.min}</button>`).join('');
+        $('count').textContent = t.count(s.done);
+        $('dots').innerHTML = '<i></i>'.repeat(Math.min(s.done, 12));
+        document.title = s.run ? `${fmt(s.left)} · OneShot Timer` : 'OneShot Timer';
+        if (s.run && s.left === 0) finish();
+    }
+
+    function finish() {
+        stop();
+        if (s.mode === 'focus') {
+            s.done++;
+            setMode(s.done % 4 === 0 ? 'long' : 'short');
+            s.note = t.doneFocus;
+        } else {
+            setMode('focus');
+            s.note = t.doneRest;
+        }
+        beep();
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        save(); draw();
+    }
+
+    function beep() {
+        try {
+            const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+            o.frequency.value = 880;
+            g.gain.setValueAtTime(0.2, a.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.8);
+            o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.8);
+        } catch (e) {}
+    }
+
+    function start() { s.run = true; s.note = ''; s.end = Date.now() + s.left * 1000; tick = setInterval(draw, 250); save(); draw(); }
+    function stop() { s.run = false; clearInterval(tick); tick = null; }
+    function setMode(m) { stop(); s.mode = m; s.left = total(); s.note = ''; save(); draw(); }
+
+    $('go').addEventListener('click', () => { if (s.run) { draw(); stop(); save(); draw(); } else start(); });
+    $('reset').addEventListener('click', () => setMode(s.mode));
+    $('modes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
+    addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('go').click(); } });
+    document.addEventListener('visibilitychange', draw);
+
+    if (s.run) { if (s.end > Date.now()) tick = setInterval(draw, 250); else s.left = 0; }
+    draw();
+}
+</script>
+
+</body>
+</html>
